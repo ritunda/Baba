@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BabaConnect - The Movement's Social Hub</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- QR Code -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #00843D; border-radius: 10px; }
+        .story-ring { background: linear-gradient(45deg, #00843D, #BB1A1A, #000000); padding: 3px; }
+        .action-btn:active { transform: scale(0.9); }
+        .tab-active { border-bottom: 3px solid #00843D; color: #00843D; }
+        .shimmer { animation: shimmer 2s infinite linear; background: linear-gradient(to right, #f0f0f0 4%, #e0e0e0 25%, #f0f0f0 36%); background-size: 1000px 100%; }
+        @keyframes shimmer { 0% { background-position: -1000px 0; } 100% { background-position: 1000px 0; } }
+        .spinner { border: 3px solid #f3f3f3; border-top: 3px solid #00843D; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); color: white; padding: 12px 24px; border-radius: 50px; z-index: 1000; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { bottom: 0; opacity: 0; } to { bottom: 80px; opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+<!-- Initialize Supabase with your actual credentials -->
+<script>
+    // IMPORTANT: Replace with your actual Supabase credentials
+    const SUPABASE_URL = 'https://your-project-id.supabase.co';
+    const SUPABASE_ANON_KEY = 'your-anon-key';
+    
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+        }
+    });
+
+    // Global app state
+    window.appState = {
+        user: null,
+        session: null,
+        posts: [],
+        stories: [],
+        kdtBalance: 0,
+        notifications: [],
+        currentTab: 'home'
+    };
+</script>
+
+<!-- Main App Container -->
+<div class="max-w-md mx-auto bg-white min-h-screen relative shadow-xl" id="app">
+    
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="absolute inset-0 bg-white z-50 flex items-center justify-center">
+        <div class="text-center">
+            <div class="w-20 h-20 bg-black rounded-full flex items-center justify-center mx-auto mb-4">
+                <span class="text-white font-bold text-3xl">B</span>
+            </div>
+            <div class="spinner mx-auto mb-4"></div>
+            <p class="text-gray-600">Loading BabaConnect...</p>
+        </div>
+    </div>
+
+    <!-- Auth Screen -->
+    <div id="auth-screen" class="absolute inset-0 bg-white z-40 hidden overflow-y-auto">
+        <div class="min-h-screen flex items-center justify-center p-6">
+            <div class="w-full max-w-sm">
+                <div class="text-center mb-8">
+                    <div class="w-20 h-20 bg-black rounded-full flex items-center justify-center mx-auto mb-4">
+                        <span class="text-white font-bold text-3xl">B</span>
+                    </div>
+                    <h1 class="text-2xl font-bold">Welcome to BabaConnect</h1>
+                    <p class="text-gray-600 mt-2">Sign in to join the movement</p>
+                </div>
+                
+                <!-- Login/Register Form -->
+                <div id="login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Email</label>
+                        <input type="email" id="email" placeholder="you@example.com" class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-green-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Password</label>
+                        <input type="password" id="password" placeholder="••••••••" class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-green-500">
+                    </div>
+                    
+                    <button onclick="handleSignIn()" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">
+                        Sign In
+                    </button>
+                    
+                    <div class="relative my-6">
+                        <div class="absolute inset-0 flex items-center">
+                            <div class="w-full border-t border-gray-300"></div>
+                        </div>
+                        <div class="relative flex justify-center text-sm">
+                            <span class="px-2 bg-white text-gray-500">New here?</span>
+                        </div>
+                    </div>
+                    
+                    <button onclick="handleSignUp()" class="w-full border border-green-600 text-green-600 py-3 rounded-lg font-bold hover:bg-green-50">
+                        Create Account
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="main-content" class="hidden">
+        <!-- Status Bar -->
+        <div class="bg-green-700 text-white px-4 py-2 flex justify-between items-center text-xs">
+            <div class="flex items-center gap-1">
+                <i class="fas fa-signal"></i>
+                <i class="fas fa-wifi"></i>
+            </div>
+            <div class="font-semibold flex items-center gap-2">
+                <span>BabaConnect</span>
+                <span class="bg-yellow-500 text-black text-[10px] px-2 py-0.5 rounded-full" id="kdt-badge">0 $KDT</span>
+            </div>
+            <div class="flex items-center gap-1">
+                <span id="current-time"></span>
+                <i class="fas fa-battery-full"></i>
+            </div>
+        </div>
+        
+        <!-- Header -->
+        <div class="px-4 py-3 border-b border-gray-200 flex justify-between items-center bg-white sticky top-0 z-10">
+            <div class="flex items-center gap-3">
+                <img id="user-avatar" src="" class="w-10 h-10 rounded-full cursor-pointer" onclick="showProfile()">
+                <div>
+                    <h1 class="font-bold text-xl">BabaConnect</h1>
+                    <div class="flex items-center gap-1 text-xs text-green-600">
+                        <i class="fas fa-circle text-[8px] animate-pulse"></i>
+                        <span id="sync-status">Live</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="window.location.href='/admin.html'" class="text-gray-600 hover:text-green-600">
+                    <i class="fas fa-cog text-xl"></i>
+                </button>
+                <button onclick="showWallet()" class="text-gray-600 hover:text-green-600">
+                    <i class="fas fa-wallet text-xl"></i>
+                </button>
+                <button onclick="signOut()" class="text-red-600">
+                    <i class="fas fa-sign-out-alt text-xl"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Stories -->
+        <div class="px-4 py-4 border-b border-gray-200 overflow-x-auto whitespace-nowrap" id="stories-container">
+            <!-- Stories will be loaded here -->
+        </div>
+        
+        <!-- Create Post -->
+        <div class="px-4 py-3 border-b border-gray-200 flex gap-3 items-center">
+            <img id="post-avatar" src="" class="w-10 h-10 rounded-full">
+            <div class="flex-1 bg-gray-100 rounded-full px-4 py-2 text-gray-500 text-sm cursor-pointer" onclick="openCreatePost()">
+                What's happening in your county?
+            </div>
+        </div>
+        
+        <!-- Posts Feed -->
+        <div id="posts-feed" class="divide-y divide-gray-100 pb-16">
+            <!-- Posts will be loaded here -->
+        </div>
+        
+        <!-- Bottom Navigation -->
+        <div class="fixed bottom-0 max-w-md w-full bg-white border-t border-gray-200 px-4 py-2 flex justify-between items-center">
+            <button class="flex flex-col items-center text-green-600 tab-active" onclick="switchTab('home')">
+                <i class="fas fa-home text-xl"></i>
+                <span class="text-xs mt-1">Home</span>
+            </button>
+            <button class="flex flex-col items-center text-gray-500" onclick="switchTab('explore')">
+                <i class="fas fa-search text-xl"></i>
+                <span class="text-xs mt-1">Explore</span>
+            </button>
+            <button class="flex flex-col items-center text-gray-500" onclick="openCreatePost()">
+                <i class="fas fa-plus-circle text-3xl text-green-600 -mt-5"></i>
+                <span class="text-xs mt-1">Post</span>
+            </button>
+            <button class="flex flex-col items-center text-gray-500" onclick="showCountyReports()">
+                <i class="fas fa-flag text-xl"></i>
+                <span class="text-xs mt-1">Reports</span>
+            </button>
+            <button class="flex flex-col items-center text-gray-500" onclick="showProfile()">
+                <i class="fas fa-user text-xl"></i>
+                <span class="text-xs mt-1">Profile</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Create Post Modal -->
+    <div id="post-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white">
+                <h3 class="font-bold text-lg">Create Post</h3>
+                <button onclick="closePostModal()" class="text-gray-500">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-4">
+                <div class="flex gap-3 mb-4">
+                    <img id="modal-avatar" src="" class="w-12 h-12 rounded-full">
+                    <div>
+                        <p class="font-bold" id="modal-username"></p>
+                    </div>
+                </div>
+                
+                <textarea id="post-content" rows="4" class="w-full border border-gray-200 rounded-lg p-3 focus:ring-2 focus:ring-green-500" placeholder="What's on your mind?"></textarea>
+                
+                <div class="flex gap-2 mt-3">
+                    <button onclick="uploadImage()" class="flex-1 border border-gray-200 rounded-lg py-2 hover:bg-gray-50">
+                        <i class="fas fa-image text-blue-500"></i> Photo
+                    </button>
+                    <button onclick="toggleReportMode()" class="flex-1 border border-gray-200 rounded-lg py-2 hover:bg-gray-50">
+                        <i class="fas fa-flag text-red-500"></i> Report Issue
+                    </button>
+                </div>
+                
+                <!-- County Report Fields (hidden by default) -->
+                <div id="report-fields" class="hidden mt-4 space-y-3">
+                    <select id="report-county" class="w-full border rounded-lg p-3">
+                        <option value="">Select County</option>
+                        <option>Nairobi</option>
+                        <option>Kisumu</option>
+                        <option>Mombasa</option>
+                        <option>Kiambu</option>
+                        <option>Nakuru</option>
+                        <option>Uasin Gishu</option>
+                    </select>
+                    
+                    <select id="report-category" class="w-full border rounded-lg p-3">
+                        <option value="">Select Category</option>
+                        <option value="healthcare">Healthcare</option>
+                        <option value="roads">Roads</option>
+                        <option value="education">Education</option>
+                        <option value="water">Water</option>
+                        <option value="security">Security</option>
+                    </select>
+                    
+                    <input type="file" id="report-photo" accept="image/*" capture="environment" class="w-full border rounded-lg p-2">
+                </div>
+                
+                <button onclick="submitPost()" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold mt-4 hover:bg-green-700">
+                    Post
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wallet Modal -->
+    <div id="wallet-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-md">
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                <h3 class="font-bold text-lg">$KDT Wallet</h3>
+                <button onclick="closeWalletModal()" class="text-gray-500">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="p-4">
+                <div class="bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-6 rounded-xl text-center mb-6">
+                    <p class="text-sm opacity-90">Your Balance</p>
+                    <p class="text-4xl font-bold mt-2" id="wallet-balance">0 $KDT</p>
+                </div>
+                
+                <div id="wallet-qr" class="flex justify-center mb-4"></div>
+                
+                <div class="space-y-3">
+                    <button onclick="copyAddress()" class="w-full border border-gray-200 rounded-lg p-3 text-center hover:bg-gray-50">
+                        <i class="far fa-copy mr-2"></i> Copy Wallet Address
+                    </button>
+                </div>
+                
+                <div class="mt-6">
+                    <h4 class="font-bold mb-3">Recent Transactions</h4>
+                    <div id="transactions-list" class="space-y-2 max-h-60 overflow-y-auto">
+                        <!-- Transactions will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- Main JavaScript -->
+<script>
+    // ==================== AUTHENTICATION ====================
+    
+    // Check session on load
+    async function checkSession() {
+        try {
+            const { data: { session }, error } = await supabase.auth.getSession();
+            
+            if (session) {
+                window.appState.session = session;
+                window.appState.user = session.user;
+                await loadUserData();
+                showMainContent();
+            } else {
+                showAuthScreen();
+            }
+        } catch (error) {
+            console.error('Session error:', error);
+            showAuthScreen();
+        }
+        
+        document.getElementById('loading-screen').style.display = 'none';
+    }
+
+    // Sign In
+    async function handleSignIn() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        
+        if (!email || !password) {
+            showToast('Please enter email and password', 'error');
+            return;
+        }
+        
+        try {
+            const { data, error } = await supabase.auth.signInWithPassword({
+                email,
+                password
+            });
+            
+            if (error) throw error;
+            
+            showToast('Welcome back!', 'success');
+            await checkSession();
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
+    }
+
+    // Sign Up
+    async function handleSignUp() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        
+        if (!email || !password) {
+            showToast('Please enter email and password', 'error');
+            return;
+        }
+        
+        if (password.length < 6) {
+            showToast('Password must be at least 6 characters', 'error');
+            return;
+        }
+        
+        try {
+            const { data, error } = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        username: email.split('@')[0]
+                    }
+                }
+            });
+            
+            if (error) throw error;
+            
+            showToast('Account created! Check your email for confirmation.', 'success');
+            
+            // Create user profile
+            if (data.user) {
+                await supabase.from('users').insert({
+                    id: data.user.id,
+                    email: email,
+                    username: email.split('@')[0],
+                    kdt_balance: 100,
+                    created_at: new Date().toISOString()
+                });
+            }
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
+    }
+
+    // Sign Out
+    async function signOut() {
+        await supabase.auth.signOut();
+        showAuthScreen();
+    }
+
+    // ==================== USER DATA ====================
+
+    async function loadUserData() {
+        const user = window.appState.user;
+        
+        // Get user profile
+        const { data: profile } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', user.id)
+            .single();
+        
+        if (profile) {
+            window.appState.kdtBalance = profile.kdt_balance || 0;
+            document.getElementById('kdt-badge').textContent = `${profile.kdt_balance || 0} $KDT`;
+            
+            // Update avatars
+            const avatarUrl = profile.avatar_url || `https://ui-avatars.com/api/?name=${profile.username || 'User'}&background=00843D&color=fff`;
+            document.getElementById('user-avatar').src = avatarUrl;
+            document.getElementById('post-avatar').src = avatarUrl;
+            document.getElementById('modal-avatar').src = avatarUrl;
+            document.getElementById('modal-username').textContent = profile.username || 'User';
+        }
+        
+        // Load posts
+        await loadPosts();
+        
+        // Load stories
+        await loadStories();
+        
+        // Setup realtime
+        setupRealtime();
+    }
+
+    // ==================== POSTS ====================
+
+    async function loadPosts() {
+        try {
+            const { data: posts, error } = await supabase
+                .from('posts')
+                .select(`
+                    *,
+                    users:user_id (username, avatar_url, is_official),
+                    likes:likes(count),
+                    comments:comments(count)
+                `)
+                .order('created_at', { ascending: false })
+                .limit(20);
+            
+            if (error) throw error;
+            
+            window.appState.posts = posts || [];
+            renderPosts();
+        } catch (error) {
+            console.error('Error loading posts:', error);
+        }
+    }
+
+    function renderPosts() {
+        const feed = document.getElementById('posts-feed');
+        
+        if (!window.appState.posts.length) {
+            feed.innerHTML = `
+                <div class="p-8 text-center text-gray-500">
+                    <i class="fas fa-newspaper text-4xl mb-3 text-gray-300"></i>
+                    <p>No posts yet. Be the first to post!</p>
+                </div>
+            `;
+            return;
+        }
+        
+        feed.innerHTML = window.appState.posts.map(post => `
+            <div class="p-4" data-post-id="${post.id}">
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex gap-3">
+                        <img src="${post.users?.avatar_url || `https://ui-avatars.com/api/?name=${post.users?.username || 'User'}&background=00843D&color=fff`}" class="w-12 h-12 rounded-full">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold">${post.users?.username || 'User'}</h3>
+                                ${post.users?.is_official ? '<span class="bg-green-600 text-white text-xs px-2 py-0.5 rounded-full">Official</span>' : ''}
+                                <span class="text-xs text-gray-500">• ${timeAgo(post.created_at)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="mb-3">${post.content || ''}</p>
+                
+                ${post.media_url ? `<img src="${post.media_url}" class="w-full rounded-xl mb-3">` : ''}
+                
+                <div class="flex justify-between text-sm text-gray-500 mb-2">
+                    <span><i class="fas fa-heart text-red-500 mr-1"></i> ${post.likes?.[0]?.count || 0}</span>
+                    <span>${post.comments?.[0]?.count || 0} comments</span>
+                </div>
+                
+                <div class="flex justify-around border-t border-gray-200 pt-2">
+                    <button class="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-gray-100 action-btn" onclick="likePost('${post.id}')">
+                        <i class="far fa-heart text-xl"></i>
+                        <span class="text-sm">Like</span>
+                    </button>
+                    <button class="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-gray-100 action-btn" onclick="commentOnPost('${post.id}')">
+                        <i class="far fa-comment text-xl"></i>
+                        <span class="text-sm">Comment</span>
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function submitPost() {
+        const content = document.getElementById('post-content').value;
+        const isReport = !document.getElementById('report-fields').classList.contains('hidden');
+        
+        if (!content && !isReport) {
+            showToast('Please write something', 'error');
+            return;
+        }
+        
+        let postData = {
+            user_id: window.appState.user.id,
+            content: content,
+            created_at: new Date().toISOString()
+        };
+        
+        try {
+            // If it's a county report
+            if (isReport) {
+                const county = document.getElementById('report-county').value;
+                const category = document.getElementById('report-category').value;
+                const photo = document.getElementById('report-photo').files[0];
+                
+                if (!county || !category) {
+                    showToast('Please select county and category', 'error');
+                    return;
+                }
+                
+                let photoUrl = null;
+                
+                // Upload photo if provided
+                if (photo) {
+                    const fileName = `reports/${window.appState.user.id}_${Date.now()}.jpg`;
+                    const { error: uploadError, data } = await supabase.storage
+                        .from('reports')
+                        .upload(fileName, photo);
+                    
+                    if (!uploadError) {
+                        photoUrl = `${SUPABASE_URL}/storage/v1/object/public/reports/${fileName}`;
+                    }
+                }
+                
+                // Insert county report
+                const { error: reportError } = await supabase
+                    .from('county_reports')
+                    .insert({
+                        user_id: window.appState.user.id,
+                        county: county,
+                        category: category,
+                        description: content,
+                        photo_url: photoUrl,
+                        status: 'pending'
+                    });
+                
+                if (reportError) throw reportError;
+                
+                // Add KDT reward
+                await addKDT(50, 'County report');
+                showToast('Report submitted! +50 $KDT', 'success');
+            } else {
+                // Regular post
+                const { error: postError } = await supabase
+                    .from('posts')
+                    .insert(postData);
+                
+                if (postError) throw postError;
+                
+                await addKDT(10, 'Created post');
+                showToast('Post created! +10 $KDT', 'success');
+            }
+            
+            closePostModal();
+            loadPosts();
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
+    }
+
+    // ==================== KDT TOKEN SYSTEM ====================
+
+    async function addKDT(amount, reason) {
+        const newBalance = window.appState.kdtBalance + amount;
+        
+        // Update user balance
+        const { error } = await supabase
+            .from('users')
+            .update({ kdt_balance: newBalance })
+            .eq('id', window.appState.user.id);
+        
+        if (error) {
+            console.error('Error updating balance:', error);
+            return;
+        }
+        
+        // Record transaction
+        await supabase
+            .from('transactions')
+            .insert({
+                user_id: window.appState.user.id,
+                amount: amount,
+                type: 'credit',
+                reason: reason,
+                created_at: new Date().toISOString()
+            });
+        
+        window.appState.kdtBalance = newBalance;
+        document.getElementById('kdt-badge').textContent = `${newBalance} $KDT`;
+    }
+
+    // ==================== STORIES ====================
+
+    async function loadStories() {
+        try {
+            const { data: stories, error } = await supabase
+                .from('stories')
+                .select(`
+                    *,
+                    users:user_id (username, avatar_url)
+                `)
+                .gt('expires_at', new Date().toISOString())
+                .order('created_at', { ascending: false })
+                .limit(10);
+            
+            if (error) throw error;
+            
+            renderStories(stories || []);
+        } catch (error) {
+            console.error('Error loading stories:', error);
+        }
+    }
+
+    function renderStories(stories) {
+        const container = document.getElementById('stories-container');
+        
+        // Add "Your Story" button
+        let html = `
+            <div class="inline-block mr-4">
+                <div class="flex flex-col items-center">
+                    <div class="relative">
+                        <img src="${document.getElementById('user-avatar').src}" class="w-16 h-16 rounded-full border-2 border-gray-300">
+                        <div class="absolute bottom-0 right-0 bg-green-500 rounded-full w-5 h-5 flex items-center justify-center text-white text-xs border-2 border-white">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                    </div>
+                    <span class="text-xs mt-1">Your Story</span>
+                </div>
+            </div>
+        `;
+        
+        // Add other stories
+        stories.forEach(story => {
+            html += `
+                <div class="inline-block mr-4">
+                    <div class="flex flex-col items-center">
+                        <div class="story-ring rounded-full">
+                            <img src="${story.users?.avatar_url || `https://ui-avatars.com/api/?name=${story.users?.username || 'User'}&background=00843D&color=fff`}" class="w-16 h-16 rounded-full border-2 border-white">
+                        </div>
+                        <span class="text-xs mt-1">${story.users?.username || 'User'}</span>
+                    </div>
+                </div>
+            `;
+        });
+        
+        container.innerHTML = html;
+    }
+
+    // ==================== REAL-TIME ====================
+
+    function setupRealtime() {
+        // Listen for new posts
+        supabase
+            .channel('public:posts')
+            .on('INSERT', payload => {
+                if (payload.new.user_id !== window.appState.user?.id) {
+                    showToast('New post available', 'info');
+                    loadPosts();
+                }
+            })
+            .subscribe();
+        
+        // Update time
+        updateTime();
+        setInterval(updateTime, 60000);
+    }
+
+    // ==================== UI UTILITIES ====================
+
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        
+        const colors = {
+            success: 'bg-green-600',
+            error: 'bg-red-600',
+            info: 'bg-blue-600',
+            warning: 'bg-yellow-600'
+        };
+        
+        toast.classList.add(colors[type] || 'bg-gray-800');
+        toast.textContent = message;
+        
+        document.getElementById('toast-container').appendChild(toast);
+        
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function timeAgo(date) {
+        const seconds = Math.floor((new Date() - new Date(date)) / 1000);
+        
+        const intervals = {
+            year: 31536000,
+            month: 2592000,
+            week: 604800,
+            day: 86400,
+            hour: 3600,
+            minute: 60
+        };
+        
+        for (const [unit, secondsInUnit] of Object.entries(intervals)) {
+            const interval = Math.floor(seconds / secondsInUnit);
+            if (interval >= 1) {
+                return interval + ' ' + unit + (interval === 1 ? '' : 's') + ' ago';
+            }
+        }
+        
+        return 'just now';
+    }
+
+    function updateTime() {
+        const now = new Date();
+        const hours = now.getHours().toString().padStart(2, '0');
+        const minutes = now.getMinutes().toString().padStart(2, '0');
+        document.getElementById('current-time').textContent = `${hours}:${minutes}`;
+    }
+
+    // ==================== MODAL CONTROLS ====================
+
+    function showAuthScreen() {
+        document.getElementById('loading-screen').style.display = 'none';
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('main-content').classList.add('hidden');
+    }
+
+    function showMainContent() {
+        document.getElementById('loading-screen').style.display = 'none';
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('main-content').classList.remove('hidden');
+    }
+
+    function openCreatePost() {
+        document.getElementById('post-modal').classList.remove('hidden');
+        document.getElementById('post-modal').classList.add('flex');
+        document.getElementById('report-fields').classList.add('hidden');
+        document.getElementById('post-content').value = '';
+    }
+
+    function closePostModal() {
+        document.getElementById('post-modal').classList.add('hidden');
+        document.getElementById('post-modal').classList.remove('flex');
+    }
+
+    function toggleReportMode() {
+        document.getElementById('report-fields').classList.toggle('hidden');
+    }
+
+    async function showWallet() {
+        const balance = window.appState.kdtBalance;
+        document.getElementById('wallet-balance').textContent = `${balance} $KDT`;
+        
+        // Generate QR code
+        const walletAddress = `0x${window.appState.user.id.substring(0, 40)}`;
+        QRCode.toCanvas(document.getElementById('wallet-qr'), walletAddress, { width: 150 });
+        
+        // Load transactions
+        const { data: transactions } = await supabase
+            .from('transactions')
+            .select('*')
+            .eq('user_id', window.appState.user.id)
+            .order('created_at', { ascending: false })
+            .limit(10);
+        
+        const txnList = document.getElementById('transactions-list');
+        if (transactions?.length) {
+            txnList.innerHTML = transactions.map(t => `
+                <div class="flex justify-between text-sm border-b pb-2">
+                    <span>${t.reason}</span>
+                    <span class="${t.type === 'credit' ? 'text-green-600' : 'text-red-600'}">${t.type === 'credit' ? '+' : '-'}${t.amount} KDT</span>
+                </div>
+            `).join('');
+        } else {
+            txnList.innerHTML = '<p class="text-gray-500 text-center">No transactions yet</p>';
+        }
+        
+        document.getElementById('wallet-modal').classList.remove('hidden');
+        document.getElementById('wallet-modal').classList.add('flex');
+    }
+
+    function closeWalletModal() {
+        document.getElementById('wallet-modal').classList.add('hidden');
+        document.getElementById('wallet-modal').classList.remove('flex');
+    }
+
+    // ==================== PLACEHOLDER FUNCTIONS ====================
+
+    function showProfile() { alert('Profile page coming soon!'); }
+    function showCountyReports() { alert('County reports page coming soon!'); }
+    function switchTab(tab) { showToast(`Switched to ${tab}`); }
+    async function likePost(id) { showToast('Post liked! +1 KDT'); await addKDT(1, 'Liked post'); }
+    function commentOnPost(id) { showToast('Comments coming soon!'); }
+    function uploadImage() { showToast('Image upload coming soon!'); }
+    function copyAddress() { 
+        navigator.clipboard.writeText(`0x${window.appState.user.id.substring(0, 40)}`);
+        showToast('Address copied!', 'success');
+    }
+
+    // Initialize
+    window.addEventListener('load', checkSession);
+
+    // Listen for auth changes
+    supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_IN' && session) {
+            window.appState.session = session;
+            window.appState.user = session.user;
+            loadUserData();
+            showMainContent();
+        }
+    });
+</script>
+
+</body>
+</html>

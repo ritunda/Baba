@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BabaConnect Admin</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-100">
+
+<script>
+    // IMPORTANT: Replace with your actual Supabase credentials
+    const SUPABASE_URL = 'https://your-project-id.supabase.co';
+    const SUPABASE_ANON_KEY = 'your-anon-key';
+    
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
+
+<!-- Admin Login -->
+<div id="admin-login" class="min-h-screen flex items-center justify-center">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-black rounded-full flex items-center justify-center mx-auto mb-4">
+                <span class="text-white font-bold text-2xl">B</span>
+            </div>
+            <h1 class="text-2xl font-bold">Admin Dashboard</h1>
+            <p class="text-gray-600">BabaConnect Management</p>
+        </div>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">Email</label>
+                <input type="email" id="admin-email" class="w-full border rounded-lg px-4 py-3">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">Password</label>
+                <input type="password" id="admin-password" class="w-full border rounded-lg px-4 py-3">
+            </div>
+            <button onclick="adminLogin()" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">
+                Login to Dashboard
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Main Admin Dashboard -->
+<div id="admin-dashboard" class="hidden">
+    <nav class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-black rounded-full flex items-center justify-center">
+                        <span class="text-white font-bold">B</span>
+                    </div>
+                    <h1 class="text-xl font-bold">BabaConnect Admin</h1>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <button onclick="refreshData()" class="text-gray-600 hover:text-green-600">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <button onclick="adminLogout()" class="text-red-600 hover:text-red-800">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container mx-auto px-6 py-8">
+        <!-- Stats Cards -->
+        <div class="grid md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">Total Users</p>
+                        <p class="text-3xl font-bold" id="total-users">0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600">
+                        <i class="fas fa-users text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">Total Posts</p>
+                        <p class="text-3xl font-bold" id="total-posts">0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-green-600">
+                        <i class="fas fa-newspaper text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">$KDT in Circulation</p>
+                        <p class="text-3xl font-bold" id="total-kdt">0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center text-purple-600">
+                        <i class="fas fa-coins text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">Pending Reports</p>
+                        <p class="text-3xl font-bold" id="total-reports">0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center text-yellow-600">
+                        <i class="fas fa-flag text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tabs -->
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="border-b border-gray-200">
+                <nav class="flex">
+                    <button class="px-6 py-3 text-sm font-medium border-b-2 border-green-600 text-green-600" onclick="showTab('users')">
+                        Users
+                    </button>
+                    <button class="px-6 py-3 text-sm font-medium text-gray-500 hover:text-gray-700" onclick="showTab('reports')">
+                        Reports
+                    </button>
+                    <button class="px-6 py-3 text-sm font-medium text-gray-500 hover:text-gray-700" onclick="showTab('posts')">
+                        Posts
+                    </button>
+                </nav>
+            </div>
+            
+            <!-- Users Tab -->
+            <div id="tab-users" class="p-6">
+                <h3 class="font-bold text-lg mb-4">Manage Users</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">User</th>
+                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">Email</th>
+                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">$KDT</th>
+                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">Admin</th>
+                                <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body" class="divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Reports Tab -->
+            <div id="tab-reports" class="p-6 hidden">
+                <h3 class="font-bold text-lg mb-4">Pending County Reports</h3>
+                <div id="reports-list" class="space-y-4">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+            
+            <!-- Posts Tab -->
+            <div id="tab-posts" class="p-6 hidden">
+                <h3 class="font-bold text-lg mb-4">Recent Posts</h3>
+                <div id="posts-list" class="space-y-4">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Admin login
+    async function adminLogin() {
+        const email = document.getElementById('admin-email').value;
+        const password = document.getElementById('admin-password').value;
+        
+        try {
+            const { data, error } = await supabase.auth.signInWithPassword({
+                email,
+                password
+            });
+            
+            if (error) throw error;
+            
+            // Check if admin
+            const { data: userData } = await supabase
+                .from('users')
+                .select('is_admin')
+                .eq('id', data.user.id)
+                .single();
+            
+            if (!userData?.is_admin) {
+                await supabase.auth.signOut();
+                alert('Not authorized as admin');
+                return;
+            }
+            
+            document.getElementById('admin-login').style.display = 'none';
+            document.getElementById('admin-dashboard').classList.remove('hidden');
+            
+            loadDashboardData();
+        } catch (error) {
+            alert('Login failed: ' + error.message);
+        }
+    }
+    
+    // Load dashboard data
+    async function loadDashboardData() {
+        // Get total users
+        const { count: userCount } = await supabase
+            .from('users')
+            .select('*', { count: 'exact', head: true });
+        document.getElementById('total-users').textContent = userCount || 0;
+        
+        // Get total posts
+        const { count: postCount } = await supabase
+            .from('posts')
+            .select('*', { count: 'exact', head: true });
+        document.getElementById('total-posts').textContent = postCount || 0;
+        
+        // Get total KDT
+        const { data: kdtData } = await supabase
+            .from('users')
+            .select('kdt_balance');
+        const totalKDT = kdtData?.reduce((sum, u) => sum + (u.kdt_balance || 0), 0) || 0;
+        document.getElementById('total-kdt').textContent = totalKDT;
+        
+        // Get pending reports
+        const { count: reportCount } = await supabase
+            .from('county_reports')
+            .select('*', { count: 'exact', head: true })
+            .eq('status', 'pending');
+        document.getElementById('total-reports').textContent = reportCount || 0;
+        
+        // Load tables
+        await loadUsers();
+        await loadReports();
+        await loadPosts();
+    }
+    
+    // Load users
+    async function loadUsers() {
+        const { data: users } = await supabase
+            .from('users')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(50);
+        
+        const tbody = document.getElementById('users-table-body');
+        tbody.innerHTML = users?.map(user => `
+            <tr>
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <img src="${user.avatar_url || `https://ui-avatars.com/api/?name=${user.username || 'User'}`}" class="w-8 h-8 rounded-full">
+                        <span>${user.username || 'User'}</span>
+                    </div>
+                </td>
+                <td class="px-4 py-3">${user.email || 'N/A'}</td>
+                <td class="px-4 py-3 font-bold">${user.kdt_balance || 0}</td>
+                <td class="px-4 py-3">${user.is_admin ? '✅' : '❌'}</td>
+                <td class="px-4 py-3">
+                    <button onclick="toggleAdmin('${user.id}', ${user.is_admin})" class="text-blue-600 hover:text-blue-800 mr-2">
+                        <i class="fas fa-crown"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+    
+    // Load reports
+    async function loadReports() {
+        const { data: reports } = await supabase
+            .from('county_reports')
+            .select(`
+                *,
+                users:user_id (username)
+            `)
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false });
+        
+        const reportsList = document.getElementById('reports-list');
+        if (!reports?.length) {
+            reportsList.innerHTML = '<p class="text-gray-500 text-center">No pending reports</p>';
+            return;
+        }
+        
+        reportsList.innerHTML = reports?.map(report => `
+            <div class="border rounded-lg p-4">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <span class="font-bold">${report.county}</span>
+                        <span class="text-sm text-gray-500 ml-2">${report.category}</span>
+                    </div>
+                    <span class="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Pending</span>
+                </div>
+                <p class="text-gray-700 mb-2">${report.description}</p>
+                <p class="text-xs text-gray-500 mb-3">Reported by: ${report.users?.username || 'Unknown'}</p>
+                ${report.photo_url ? `<img src="${report.photo_url}" class="w-32 h-32 object-cover rounded mb-3">` : ''}
+                <div class="flex gap-2">
+                    <button onclick="approveReport('${report.id}')" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm">
+                        Approve
+                    </button>
+                    <button onclick="rejectReport('${report.id}')" class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm">
+                        Reject
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    // Load posts
+    async function loadPosts() {
+        const { data: posts } = await supabase
+            .from('posts')
+            .select(`
+                *,
+                users:user_id (username)
+            `)
+            .order('created_at', { ascending: false })
+            .limit(20);
+        
+        const postsList = document.getElementById('posts-list');
+        if (!posts?.length) {
+            postsList.innerHTML = '<p class="text-gray-500 text-center">No posts yet</p>';
+            return;
+        }
+        
+        postsList.innerHTML = posts?.map(post => `
+            <div class="border rounded-lg p-4">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <span class="font-bold">${post.users?.username || 'Unknown'}</span>
+                        <span class="text-xs text-gray-500 ml-2">${new Date(post.created_at).toLocaleString()}</span>
+                    </div>
+                    <button onclick="deletePost('${post.id}')" class="text-red-600">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+                <p class="text-gray-700">${post.content}</p>
+            </div>
+        `).join('');
+    }
+    
+    // Approve report
+    async function approveReport(id) {
+        const { error } = await supabase
+            .from('county_reports')
+            .update({ status: 'approved' })
+            .eq('id', id);
+        
+        if (!error) {
+            alert('Report approved');
+            loadReports();
+        }
+    }
+    
+    // Reject report
+    async function rejectReport(id) {
+        const { error } = await supabase
+            .from('county_reports')
+            .update({ status: 'rejected' })
+            .eq('id', id);
+        
+        if (!error) {
+            alert('Report rejected');
+            loadReports();
+        }
+    }
+    
+    // Toggle admin
+    async function toggleAdmin(userId, currentStatus) {
+        const { error } = await supabase
+            .from('users')
+            .update({ is_admin: !currentStatus })
+            .eq('id', userId);
+        
+        if (!error) {
+            alert('User admin status updated');
+            loadUsers();
+        }
+    }
+    
+    // Delete post
+    async function deletePost(id) {
+        if (confirm('Delete this post?')) {
+            const { error } = await supabase
+                .from('posts')
+                .delete()
+                .eq('id', id);
+            
+            if (!error) {
+                alert('Post deleted');
+                loadPosts();
+            }
+        }
+    }
+    
+    // Show tab
+    function showTab(tab) {
+        document.querySelectorAll('[id^="tab-"]').forEach(el => {
+            el.classList.add('hidden');
+        });
+        document.getElementById(`tab-${tab}`).classList.remove('hidden');
+        
+        // Update active tab
+        document.querySelectorAll('nav button').forEach(btn => {
+            btn.classList.remove('border-green-600', 'text-green-600');
+            btn.classList.add('text-gray-500');
+        });
+        event.currentTarget.classList.add('border-green-600', 'text-green-600');
+    }
+    
+    // Refresh data
+    function refreshData() {
+        loadDashboardData();
+        alert('Data refreshed!');
+    }
+    
+    // Admin logout
+    async function adminLogout() {
+        await supabase.auth.signOut();
+        document.getElementById('admin-dashboard').classList.add('hidden');
+        document.getElementById('admin-login').style.display = 'flex';
+    }
+</script>
+
+</body>
+</html>
